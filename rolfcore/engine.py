@@ -170,14 +170,33 @@ def ensure_pristine(settings, g, dry=False):
     return st
 
 
-def ensure_pristine_lub(settings):
+def _lub_is_ours(settings, st):
+    live, _ = _lub_paths(settings); mark = st.get('lub_applied_sha1')
+    return bool(mark) and os.path.exists(live) and hashlib.sha1(open(live, 'rb').read()).hexdigest() == mark
+
+
+def ensure_pristine_lub(settings, dry=False):
+    """Path of the client's own iteminfo table: our cached copy while the live file is one we installed,
+    otherwise the live file itself, snapshotted into the cache (a dry run reads it in place)."""
     live, pristine = _lub_paths(settings); st = _state()
-    h = hashlib.sha1(open(live, 'rb').read()).hexdigest()
-    if st.get('lub_applied_sha1') == h and os.path.exists(pristine):
-        return pristine                     # live file is ours; pristine copy is the real one
+    if _lub_is_ours(settings, st):
+        if not os.path.exists(pristine):    # never mistake our own rebuilt table for the original
+            raise SystemExit('iteminfo_new.lub was installed by the filter but its original is missing from the cache; '
+                             'repair the client (or put the original System\\iteminfo_new.lub back), then apply again')
+        return pristine
+    if dry: return live
     shutil.copyfile(live, pristine)        # live file is Gravity's (fresh or patched) -> snapshot it
     st.pop('lub_applied_sha1', None); _save_state(st)
     return pristine
+
+
+def restore_lub(settings):
+    """Put the original table back, but only over a file we installed; a table a game patch delivered stays."""
+    st = _state(); live, pristine = _lub_paths(settings)
+    if not (_lub_is_ours(settings, st) and os.path.exists(pristine)): return False
+    tmp = live + '.tmp'; shutil.copyfile(pristine, tmp); os.replace(tmp, live)
+    st.pop('lub_applied_sha1', None); _save_state(st)
+    return True
 
 
 def plan(settings, rules, tbl):
@@ -189,7 +208,7 @@ def apply(filter_path, dry=False, preview=True):
     _journal('==== %s, v%s, client %s' % ('dry run' if dry else 'apply', __version__, settings['client']))
     if _client_running(): raise SystemExit('Ragexe.exe is running; close the client first')
     os.makedirs(CACHE, exist_ok=True)
-    pristine_lub = ensure_pristine_lub(settings)
+    pristine_lub = ensure_pristine_lub(settings, dry)
     tbl = iteminfo.load_cached(pristine_lub, os.path.join(CACHE, 'iteminfo.json'))
     actions = plan(settings, rules, tbl)
     g = grfmod.Grf(os.path.join(settings['client'], 'data.grf'))
@@ -232,22 +251,24 @@ def apply(filter_path, dry=False, preview=True):
     finally:
         g.close()
     _verify(settings, files)
-    if effect_edits or preid:
-        if not settings['patch_iteminfo']:
+    if not (settings['patch_iteminfo'] and (effect_edits or preid)):
+        # nothing to write into the table this time: a table an earlier apply installed must not stay behind
+        if effect_edits or preid:
             _p('NOTE: %d effect_id / %d preidentify edits ignored (set patch_iteminfo = true in [settings])' % (len(effect_edits), len(preid)))
-        else:
-            for iid, eff in effect_edits.items(): tbl[iid]['EffectID'] = eff
-            for iid in preid:
-                e = tbl[iid]
-                for k in ('ResourceName', 'DisplayName', 'DescriptionName'):
-                    if 'identified' + k in e: e['unidentified' + k] = e['identified' + k]
-            lub = iteminfo.compile_lub(tbl); live, _ = _lub_paths(settings)
-            tmp = live + '.tmp'; open(tmp, 'wb').write(lub)
-            back = iteminfo.load_tbl(tmp)
-            if back != tbl: os.remove(tmp); raise SystemExit('iteminfo round-trip mismatch; not installing')
-            os.replace(tmp, live)
-            st = _state(); st['lub_applied_sha1'] = hashlib.sha1(lub).hexdigest(); _save_state(st)
-            _p('iteminfo_new.lub: installed with %d EffectID edits, %d items pre-identified (%d bytes)' % (len(effect_edits), len(preid), len(lub)))
+        if restore_lub(settings): _p('iteminfo_new.lub: original restored (this apply does not edit it)')
+    else:
+        for iid, eff in effect_edits.items(): tbl[iid]['EffectID'] = eff
+        for iid in preid:
+            e = tbl[iid]
+            for k in ('ResourceName', 'DisplayName', 'DescriptionName'):
+                if 'identified' + k in e: e['unidentified' + k] = e['identified' + k]
+        lub = iteminfo.compile_lub(tbl); live, _ = _lub_paths(settings)
+        tmp = live + '.tmp'; open(tmp, 'wb').write(lub)
+        back = iteminfo.load_tbl(tmp)
+        if back != tbl: os.remove(tmp); raise SystemExit('iteminfo round-trip mismatch; not installing')
+        os.replace(tmp, live)
+        st = _state(); st['lub_applied_sha1'] = hashlib.sha1(lub).hexdigest(); _save_state(st)
+        _p('iteminfo_new.lub: installed with %d EffectID edits, %d items pre-identified (%d bytes)' % (len(effect_edits), len(preid), len(lub)))
 
 
 def _cached(g, orig_dir, fname, key, save=True):

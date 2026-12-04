@@ -1,0 +1,32 @@
+[project]
+name = "rolootfilter"
+dynamic = ["version"]                     # single source: rolfcore/__init__.py
+description = "Path-of-Exile-style loot filter for Ragnarok Online LATAM"
+readme = "README.md"
+requires-python = ">=3.11"                # tomllib
+dependencies = [
+    "customtkinter>=6.0",                 # GUI (pulls darkdetect, packaging)
+    "lupa>=2.8",                          # Lua 5.1 VM that executes and recompiles iteminfo_new.lub
+    "pillow>=12.3",                       # GUI previews
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "rolfcore/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rolfcore"]
+
+[tool.rye]
+managed = true
+dev-dependencies = [
+    "pyinstaller>=6.22",                  # build.ps1
+]
+
+[tool.rye.scripts]
+gui = "python rolfgui.py"
+rolf = "python rolf.py"
+build = "pwsh -NoProfile -File build.ps1"

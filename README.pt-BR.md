@@ -79,11 +79,13 @@ snapshot e copia um relatório para a área de transferência (também salvo com
 
 ## Para desenvolvedores: rodando do código
 
-Requisitos: Python 3.11+ (testado no 3.14), Windows.
+Requisitos: Windows e [rye](https://rye.astral.sh) (`scoop install rye`), que baixa o Python 3.13
+fixado e as dependências travadas. Elas ficam declaradas no `pyproject.toml` e fixadas em
+`requirements.lock` / `requirements-dev.lock`; não existe `requirements.txt` escrito à mão.
 
 ```
-pip install lupa customtkinter pillow      # lupa = VM Lua 5.1 usada para executar o iteminfo_new.lub
-python rolfgui.py                           # a interface
+rye sync                                    # cria o .venv: lupa (VM Lua 5.1 do iteminfo_new.lub), customtkinter, pillow
+rye run gui                                 # a interface; dentro do .venv, `python rolfgui.py` também funciona
 python rolf.py apply [filter.toml] [--dry] [--no-preview]
 python rolf.py revert
 python rolf.py status
@@ -95,8 +97,7 @@ Rodando do código, o estado fica em `cache/` e `preview/` dentro do projeto (am
 ### Gerando o .exe
 
 ```
-pip install pyinstaller
-.\build.ps1                                  # -> dist\RO Loot Filter.exe
+rye run build                               # PyInstaller via build.ps1 -> dist\RO Loot Filter.exe
 ```
 
 ### Referência do arquivo de regras

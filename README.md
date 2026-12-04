@@ -77,11 +77,13 @@ snapshot, and copies a report to the clipboard (also saved as `diagnose.txt` in
 
 ## For developers: running from source
 
-Requirements: Python 3.11+ (3.14 tested), Windows.
+Requirements: Windows and [rye](https://rye.astral.sh) (`scoop install rye`), which fetches the
+pinned Python 3.13 and the locked dependencies. They are declared in `pyproject.toml` and pinned in
+`requirements.lock` / `requirements-dev.lock`; there is no hand-written `requirements.txt`.
 
 ```
-pip install lupa customtkinter pillow      # lupa = Lua 5.1 VM used to execute iteminfo_new.lub
-python rolfgui.py                           # the GUI
+rye sync                                    # creates .venv: lupa (Lua 5.1 VM for iteminfo_new.lub), customtkinter, pillow
+rye run gui                                 # the GUI; inside .venv plain `python rolfgui.py` works too
 python rolf.py apply [filter.toml] [--dry] [--no-preview]
 python rolf.py revert
 python rolf.py status
@@ -93,8 +95,7 @@ Running from source keeps state in `cache/` and `preview/` inside the project (b
 ### Building the exe
 
 ```
-pip install pyinstaller
-.\build.ps1                                  # -> dist\RO Loot Filter.exe
+rye run build                               # PyInstaller via build.ps1 -> dist\RO Loot Filter.exe
 ```
 
 ### Rule file reference

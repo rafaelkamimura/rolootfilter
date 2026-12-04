@@ -1,4 +1,4 @@
-# Builds dist\RO Loot Filter.exe (single-file, windowed). Needs: pip install pyinstaller customtkinter pillow lupa
+# Builds dist\RO Loot Filter.exe (single-file, windowed). Run with `rye run build` after `rye sync`, so python is the project's .venv
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 python -m PyInstaller --noconfirm --clean --onefile --windowed `

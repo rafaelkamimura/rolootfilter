@@ -7,3 +7,4 @@ dist/
 *.spec
 rolf.log
 diagnose.txt
+.venv/

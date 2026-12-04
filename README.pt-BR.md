@@ -63,8 +63,17 @@ Colocar um `filter.toml` ao lado do .exe é o jeito fácil de distribuir um filt
 
 ### Depois de um patch oficial
 
-O patcher reescreve o `data.grf`, o que derruba as modificações. É só abrir a ferramenta e clicar
-em **APPLY** de novo: ela percebe que o arquivo mudou, tira um snapshot novo e reaplica as regras.
+O patcher reescreve partes do `data.grf` (e pode ou não manter os sprites modificados). É só abrir
+a ferramenta e clicar em **APPLY** de novo: ela percebe que o arquivo mudou, tira um snapshot novo e
+reaplica as regras. Um snapshot antigo nunca é colocado de volta por cima de um arquivo que recebeu
+patch: Apply e Revert só o restauram quando o GRF está byte a byte como o último Apply deixou.
+
+### Se algo parecer errado
+
+Clique em **Diagnose**. Ele só lê (funciona com o jogo aberto), confere se os arquivos Lua que o
+cliente carrega ao iniciar estão legíveis pela tabela de arquivos do GRF, compara o GRF com o
+snapshot e copia um relatório para a área de transferência (também salvo como `diagnose.txt` em
+`%LOCALAPPDATA%\RoLootFilter`). Todo Apply e Revert também fica registrado em `rolf.log` nessa pasta.
 
 ---
 

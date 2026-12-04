@@ -61,8 +61,17 @@ Shipping a `filter.toml` next to the exe is the easy way to give your guild a sh
 
 ### After an official patch
 
-The patcher rewrites `data.grf`, which drops the modifications. Just open the tool and press
-**APPLY** again; it notices the file changed, takes a fresh snapshot and re-applies the rules.
+The patcher rewrites parts of `data.grf` (and may or may not keep the modified sprites). Just open
+the tool and press **APPLY** again; it notices the file changed, takes a fresh snapshot and
+re-applies the rules. An old snapshot is never put back over a patched file: Apply and Revert only
+restore it when the GRF is byte-for-byte what the last Apply wrote.
+
+### If something looks wrong
+
+Press **Diagnose**. It only reads (it works with the game open), checks that the Lua files the
+client loads at startup are readable through the GRF's file table, compares the GRF with the
+snapshot, and copies a report to the clipboard (also saved as `diagnose.txt` in
+`%LOCALAPPDATA%\RoLootFilter`). Every Apply and Revert is also logged to `rolf.log` in that folder.
 
 ---
 

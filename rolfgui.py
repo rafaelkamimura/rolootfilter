@@ -41,7 +41,7 @@ class ItemSource:
         self.settings = settings; self.g = None; self.orig = os.path.join(engine.CACHE, 'orig')
 
     def grf(self):
-        if self.g is None: self.g = grfmod.Grf(os.path.join(self.settings['client'], 'data.grf'))
+        if self.g is None: self.g = grfmod.Grf(os.path.join(self.settings['client'], 'data.grf'), write=False)
         return self.g
 
     def close(self):
@@ -112,7 +112,7 @@ class App(ctk.CTk):
         ctk.CTkLabel(top, text='RO LOOT FILTER', font=('Segoe UI', 20, 'bold'), text_color=ACCENT).pack(side='left', padx=(18, 6), pady=12)
         ctk.CTkLabel(top, text='v' + __version__, text_color=FG_DIM, font=('Consolas', 11)).pack(side='left', padx=(0, 12))
         self.status_lbl = ctk.CTkLabel(top, text='', text_color=FG_DIM, font=('Consolas', 12)); self.status_lbl.pack(side='left', padx=10)
-        for txt, cmd, col in (('Revert', lambda: self._run('revert'), BG2), ('Dry run', lambda: self._run('dry'), BG2), ('APPLY', lambda: self._run('apply'), ACCENT)):
+        for txt, cmd, col in (('Diagnose', lambda: self._run('diagnose'), BG2), ('Revert', lambda: self._run('revert'), BG2), ('Dry run', lambda: self._run('dry'), BG2), ('APPLY', lambda: self._run('apply'), ACCENT)):
             ctk.CTkButton(top, text=txt, width=96, command=cmd, fg_color=col, hover_color=ACCENT_DIM if col == ACCENT else '#2f343c',
                           text_color='#111' if col == ACCENT else '#ddd', font=('Segoe UI', 13, 'bold' if col == ACCENT else 'normal')).pack(side='right', padx=6, pady=10)
         ctk.CTkButton(top, text='Save', width=80, command=self._save, fg_color=BG2, hover_color='#2f343c').pack(side='right', padx=6)
@@ -357,6 +357,9 @@ class App(ctk.CTk):
             engine.LOG = lambda s: self.q.put(('log', s))
             try:
                 if what == 'revert': engine.revert(FILTER)
+                elif what == 'diagnose':
+                    text, path = engine.diagnose(FILTER); self.q.put(('clip', text))
+                    self.q.put(('log', 'report copied to the clipboard' + (' and saved to ' + path if path else '')))
                 else: engine.apply(FILTER, dry=(what == 'dry'), preview=True)
                 self.q.put(('log', '[done]'))
             except SystemExit as ex: self.q.put(('log', '[aborted] %s' % ex))
@@ -388,6 +391,7 @@ class App(ctk.CTk):
                 elif kind == 'preview': self._set_preview(*payload)
                 elif kind == 'done': self.busy = False; self._status(); self._preview()
                 elif kind == 'statusline': self.status_lbl.configure(text=payload)
+                elif kind == 'clip': self.clipboard_clear(); self.clipboard_append(payload)
         except queue.Empty:
             pass
         self.after(120, self._pump)

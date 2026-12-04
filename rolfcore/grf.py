@@ -4,7 +4,7 @@ Only flag-1 (plain zlib) entries are extracted; that covers every modern item sp
 Writes never touch existing bytes: new blobs and a rebuilt file table are appended and the
 8-byte table pointer in the header is repointed, so a revert is header-restore + truncate.
 """
-import struct, zlib, os
+import struct, zlib, os, hashlib
 
 HEADER_LEN = 46
 ITEM_FOLDER = ('data/sprite/아이템/'.replace('/', chr(92))).encode('cp949')
@@ -47,9 +47,9 @@ def grf_decode_full(buf, compressed_len):
 
 
 class Grf:
-    def __init__(self, path):
+    def __init__(self, path, write=True):
         self.path = path
-        self.f = open(path, 'r+b')
+        self.f = open(path, 'r+b' if write else 'rb')
         self.header, self.tbl_off, self.t0, self.tbl_csz, self.entries = self._read_table()
         self.index = {e[0].lower(): e for e in self.entries}
 
@@ -88,14 +88,29 @@ class Grf:
         if len(raw) != r: raise ValueError('bad size for %r' % name)
         return raw
 
-    def table_intact_at(self, tbl_off, csz):
+    def table_intact_at(self, tbl_off, csz=None):
         """True if a valid table header + zlib stream sits at tbl_off (used to validate a snapshot)."""
         try:
             self.f.seek(tbl_off + HEADER_LEN); t0, c, u = struct.unpack('<III', self.f.read(12))
-            if c != csz: return False
+            if csz is not None and c != csz: return False
+            if tbl_off + HEADER_LEN + 12 + c > os.path.getsize(self.path): return False
             return len(zlib.decompress(self.f.read(c))) == u
         except Exception:
             return False
+
+    def table_sha1_at(self, tbl_off):
+        """sha1 of the table (12-byte header + zlib stream) at tbl_off, or None if no table can sit there."""
+        try:
+            size = os.path.getsize(self.path); self.f.seek(tbl_off + HEADER_LEN); head = self.f.read(12)
+            c = struct.unpack('<III', head)[1]
+            if tbl_off + HEADER_LEN + 12 + c > size: return None
+            return hashlib.sha1(head + self.f.read(c)).hexdigest()
+        except Exception:
+            return None
+
+    def entry_range(self, key):
+        """(start, end) file positions of an entry's stored bytes."""
+        e = self.index[key]; return e[5] + HEADER_LEN, e[5] + HEADER_LEN + e[2]
 
     def append_files(self, files):
         """files: {key(bytes): raw bytes}. Appends blobs + new table; returns new size."""
@@ -111,6 +126,7 @@ class Grf:
         f.write(struct.pack('<III', self.t0, len(tcomp), len(tdata)) + tcomp)
         f.seek(30); f.write(struct.pack('<Q', new_tbl - HEADER_LEN)); f.flush()
         self.tbl_off = new_tbl - HEADER_LEN; self.tbl_csz = len(tcomp)
+        self.header = self.header[:30] + struct.pack('<Q', self.tbl_off) + self.header[38:]
         return os.path.getsize(self.path)
 
     def restore(self, header, size):
